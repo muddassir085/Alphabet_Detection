@@ -2,7 +2,7 @@
 
 A real-time **Sign Language Alphabet Recognition** system that detects hand gestures from a webcam, recognizes them using a trained **MLP (Multi-Layer Perceptron)** neural network, and builds complete sentences with **auto-correction** support.
 
-> The system currently supports **13 American Sign Language (ASL) alphabets**: A, B, D, E, H, I, L, O, P, R, U, W, Y
+> The system supports **all 26 American Sign Language (ASL) alphabets (A–Z)**.
 
 ---
 
@@ -17,6 +17,7 @@ A real-time **Sign Language Alphabet Recognition** system that detects hand gest
 - [How the Model Differentiates Between Gestures](#-how-the-model-differentiates-between-gestures)
 - [MLP Model Architecture](#-mlp-model-architecture)
 - [Dataset Details](#-dataset-details)
+- [Model Performance](#-model-performance)
 - [Auto-Correct System](#-auto-correct-system)
 - [How to Run the Project](#-how-to-run-the-project)
 - [Screenshots / UI Description](#-screenshots--ui-description)
@@ -30,7 +31,7 @@ A real-time **Sign Language Alphabet Recognition** system that detects hand gest
 2. **MediaPipe** detects 21 hand landmarks (joint points) on your hand.
 3. A **color-coded skeleton** is drawn on a white background — each finger gets a unique color (Red for Thumb, Green for Index, Blue for Middle, Yellow for Ring, Magenta for Pinky, Gray for Palm).
 4. The **Feature Extractor** analyzes this skeleton image and creates a **68-number feature vector** describing the hand pose.
-5. The **MLP classifier** takes these 68 numbers and predicts which alphabet (A–Y) you are showing.
+5. The **MLP classifier** takes these 68 numbers and predicts which alphabet (A–Z) you are showing.
 6. The predicted letters are combined into **words and sentences** with **auto-correction**.
 
 ---
@@ -55,7 +56,7 @@ A real-time **Sign Language Alphabet Recognition** system that detects hand gest
 │                                              │                       │
 │                                    ┌─────────▼─────────┐             │
 │                                    │  Save to dataset/  │             │
-│                                    │  {A,B,D,...,Y}/    │             │
+│                                    │  {A,B,C,...,Z}/    │             │
 │                                    └───────────────────┘             │
 │                                                                      │
 │  STEP 2: TRAINING (train_mlp.py)                                     │
@@ -100,8 +101,10 @@ A real-time **Sign Language Alphabet Recognition** system that detects hand gest
 | `train_mlp.py` | Loads all dataset images, calls `feature_extractor.py` to extract features, applies **StandardScaler**, trains an **MLP classifier** (128→64→32 neurons), evaluates accuracy, and saves the model as `hand_gesture_mlp.pkl`. | ✅ Yes — Run **2nd** (after data collection) |
 | `test_live_mlp.py` | Runs a full **Tkinter GUI application** with live webcam feed. Uses `feature_extractor.py` for real-time feature extraction and the trained model for gesture prediction. Includes a 3-second timed sentence builder and a hybrid auto-correct engine. | ✅ Yes — Run **3rd** (after training) |
 | `hand_gesture_mlp.pkl` | The saved trained model bundle (contains the MLP model + StandardScaler + class names). Automatically created by running `train_mlp.py`. | ❌ No — This is a data file, not a script |
+| `training_results.txt` | Saved training summary, hyperparameters, 26-class classification report, and confusion matrix (99.92% test accuracy). | ❌ No — Generated evaluation report |
+| `confusion_matrix.png` | Visual confusion matrix plot (`MLP Confusion Matrix (Test Accuracy: 99.92%)`) across all 26 classes. | ❌ No — Generated evaluation chart |
 | `requirements.txt` | Lists all Python libraries needed to run this project. | ❌ No — Used by `pip install -r requirements.txt` |
-| `dataset/` | Contains 13 subfolders (A, B, D, E, H, I, L, O, P, R, U, W, Y), each with ~500 skeleton images. | ❌ No — This is the image dataset folder |
+| `dataset/` | Contains 26 subfolders (`A–Z`), each with ~500 skeleton images (13,133 images total). | ❌ No — This is the image dataset folder |
 
 ### 🔗 How `feature_extractor.py` Connects Everything
 
@@ -261,32 +264,45 @@ This two-step normalization (manual + StandardScaler) gives the MLP very clean, 
 
 ## 🤖 How the Model Differentiates Between Gestures
 
-The MLP model uses the 68 features to tell apart the 13 gestures. Here is how each gesture has a unique "fingerprint" in the feature space:
+The MLP model uses the 68 features to tell apart all 26 ASL alphabet gestures (`A–Z`). Here is how each gesture has a unique "fingerprint" in the feature space:
 
 | Gesture | Key Distinguishing Features |
 |---------|---------------------------|
-| **A** | All fingers closed (open count = 0), thumb might be slightly out to the side. Hand is compact. |
+| **A** | All 4 fingers closed (open count = 0), thumb resting upright to the side. Compact hand. |
 | **B** | All 4 fingers open and vertical, thumb closed against palm. High open count (4), all tip-to-palm distances are large. |
+| **C** | Thumb and fingers curved into an arc with an open gap between thumb and fingertips. Moderate tip-to-palm distances and distinct aspect ratio. |
 | **D** | Only Index finger is open and pointing up. Open count = 1, only Index tip-to-palm distance is large. |
-| **E** | All fingers curled/closed, fingertips near palm. Low tip-to-palm distances for all fingers. Similar to A but different finger curling pattern. |
-| **H** | Index and Middle fingers open and pointing sideways (horizontal). Both have `is_vertical = 0`. |
+| **E** | All fingers curled/closed tightly toward the palm, thumb tucked underneath. Very low tip-to-palm distances for all fingers. |
+| **F** | Thumb and Index tips touch to form a circle while Middle, Ring, and Pinky remain open. Open count = 3, very small Thumb↔Index distance. |
+| **G** | Index finger and Thumb extended horizontally (sideways), remaining fingers closed. Horizontal orientation (`is_vertical = 0`). |
+| **H** | Index and Middle fingers open and pointing sideways (horizontal). Both have `is_vertical = 0` and high mask overlap. |
 | **I** | Only Pinky finger is open. Open count = 1, only Pinky tip-to-palm distance is large. |
+| **J** | Pinky-extended hand pose captured as a static skeleton pose, distinguished by Pinky orientation angle and fingertip position. |
+| **K** | Index and Middle fingers open in a "V" with Thumb raised between them. Distinct Thumb↔Index and Thumb↔Middle tip distances. |
 | **L** | Thumb and Index finger open forming an "L" shape. Thumb is horizontal, Index is vertical. Large angle difference between them. |
-| **O** | All fingers curved to form a circle. Moderate tip-to-palm distances, unique aspect ratios. |
-| **P** | Index and Middle pointing down, thumb out. Unique downward orientation (low Y values). |
-| **R** | Index and Middle fingers are **crossed** (is_crossed = 1.0). The knuckle-to-tip horizontal order flips. High mask overlap. |
-| **U** | Index and Middle fingers are **touching** (parallel, not crossed). is_crossed = 0.0, high mask overlap, small tip gap. |
+| **M** | Three fingers (Index, Middle, Ring) folded down over the tucked thumb. Closed fist shape with distinct fingertip Y positions. |
+| **N** | Two fingers (Index, Middle) folded down over the tucked thumb. Similar closed shape separated by subtle fingertip and thumb offsets. |
+| **O** | All fingers curved to meet the thumb and form a closed circle. Moderate tip-to-palm distances and small Thumb↔fingertip gaps. |
+| **P** | Index and Middle pointing downward, thumb out (inverted K). Downward fingertip coordinates relative to palm center. |
+| **Q** | Index finger and Thumb pointing downward (inverted G). Downward fingertip coordinates relative to palm center. |
+| **R** | Index and Middle fingers are **crossed** (`is_crossed = 1.0`). The knuckle-to-tip horizontal order flips. High mask overlap. |
+| **S** | Closed fist with fingers curled tightly and thumb placed across the front of the fingers. Open count = 0, compact bounding box. |
+| **T** | Closed fist with thumb tucked between Index and Middle fingers. Open count = 0, separated by subtle thumb and fingertip positions. |
+| **U** | Index and Middle fingers are **touching** (parallel, not crossed). `is_crossed = 0.0`, high mask overlap, small tip gap. |
+| **V** | Index and Middle fingers open and **spread apart** in a "V". `is_crossed = 0.0`, low mask overlap, larger Index↔Middle tip distance. |
 | **W** | Index, Middle, and Ring fingers open and spread apart. Open count = 3, large pairwise distances between these three tips. |
+| **X** | Index finger hooked/bent while other fingers stay closed. Intermediate Index tip-to-palm distance and distinct orientation/centroid. |
 | **Y** | Thumb and Pinky open, other fingers closed. Only 2 fingers open, and they are the farthest apart (largest Thumb↔Pinky distance). |
+| **Z** | Index finger extended at a pointing/angled pose captured as a static skeleton pose, distinguished by Index orientation and tip coordinates. |
 
 ### The Hardest Gestures to Tell Apart
 
 - **R vs U vs V**: These all involve Index and Middle fingers. The 5 crossing/spread features (features 64–68) were specifically added to solve this:
   - **R**: `is_crossed = 1.0` (fingers cross over each other)
   - **U**: `is_crossed = 0.0`, high `overlap` (fingers touching side by side)
-  - **V/W**: `is_crossed = 0.0`, low `overlap` (fingers spread apart)
+  - **V**: `is_crossed = 0.0`, low `overlap` (fingers spread apart)
 
-- **A vs E**: Both have all fingers closed. The model uses subtle differences in fingertip positions and aspect ratios.
+- **A vs E vs M vs N vs S vs T**: All six are closed-fist / curled-finger poses (`open_fingers = 0`). The model relies on subtle differences in normalized fingertip positions, thumb offsets, and hand aspect ratios (in the 26-class test set, the only 2 errors out of 2,627 samples were `S` → `E` and `T` → `N`).
 
 ---
 
@@ -299,7 +315,7 @@ INPUT LAYER          HIDDEN LAYERS                    OUTPUT LAYER
 (68 features)        (ReLU activation)                (Softmax)
 
   ┌─────┐          ┌─────────┐   ┌────────┐   ┌────────┐   ┌─────────┐
-  │  68  │─────────│   128   │───│   64   │───│   32   │───│   13    │
+  │  68  │─────────│   128   │───│   64   │───│   32   │───│   26    │
   │inputs│         │ neurons │   │neurons │   │neurons │   │ classes │
   └─────┘          └─────────┘   └────────┘   └────────┘   └─────────┘
 ```
@@ -330,9 +346,9 @@ INPUT LAYER          HIDDEN LAYERS                    OUTPUT LAYER
 
 | Property | Details |
 |----------|---------|
-| **Total gesture classes** | 13 (A, B, D, E, H, I, L, O, P, R, U, W, Y) |
-| **Images per class** | ~500 each (ranges from 484 to 695) |
-| **Total images** | ~6,733 |
+| **Total gesture classes** | 26 (`A–Z`) |
+| **Images per class** | ~500 each (ranges from 484 to 540) |
+| **Total images** | 13,133 |
 | **Image size** | 300 × 300 pixels |
 | **Image type** | Color-coded hand skeleton on white background |
 | **Image format** | JPEG (.jpg) |
@@ -344,6 +360,27 @@ INPUT LAYER          HIDDEN LAYERS                    OUTPUT LAYER
 2. Show the corresponding ASL hand sign to the webcam.
 3. Press **S** to save the processed skeleton image.
 4. Each saved image is a **white 300×300 image with only the color-coded hand skeleton** (no background, no skin — just colored lines and dots).
+
+---
+
+## 📈 Model Performance
+
+Results recorded in `training_results.txt` on the 26-class dataset (`A–Z`):
+
+| Metric | Value |
+|--------|-------|
+| **Total Samples** | 13,133 (10,506 train / 2,627 test) |
+| **Epochs Trained** | 22 (early stopping enabled, best validation score: 100.00%) |
+| **Final Training Loss** | 0.000308 |
+| **Test Accuracy** | **99.92%** (2,625 / 2,627 correct) |
+| **Macro Precision / Recall / F1** | 0.9992 / 0.9992 / 0.9992 |
+| **Weighted Precision / Recall / F1** | 0.9992 / 0.9992 / 0.9992 |
+
+- **24 out of 26 classes** achieved **1.0000** precision, recall, and F1-score on the hold-out test set.
+- Only **2 misclassifications** occurred across all 2,627 test samples: 1 `S` predicted as `E`, and 1 `T` predicted as `N`.
+- See `training_results.txt` for the full per-class report and `confusion_matrix.png` for the visual confusion matrix:
+
+![MLP Confusion Matrix](confusion_matrix.png)
 
 ---
 
@@ -524,7 +561,6 @@ The live testing app (`test_live_mlp.py`) has this layout:
 
 ## 🔮 Future Improvements
 
-- Add support for all 26 ASL alphabets (currently 13)
 - Add number gestures (0–9)
 - Add common word-level gestures (instead of spelling letter by letter)
 - Use a CNN or deep learning model for higher accuracy
